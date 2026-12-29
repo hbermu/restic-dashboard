@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Restic dashboard</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2334d399' d='M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3Z'/%3E%3C/svg%3E">
 <style>
@@ -149,6 +149,8 @@ dialog::backdrop { background: rgba(15, 23, 42, .35); backdrop-filter: blur(4px)
 .dlg-head h2 { margin: 0; font-size: 18px; flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .dlg-head h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dlg-body { overflow: auto; padding: 8px 20px 20px; }
+.runbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.runbar .count { margin-left: auto; color: var(--muted); font-size: 13px; }
 .icon-btn { border: 0; background: transparent; border-radius: 50%; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; flex: none; }
 .icon-btn:hover { background: var(--primary-soft); }
 .icon-btn svg { width: 20px; height: 20px; }
@@ -172,12 +174,26 @@ dialog::backdrop { background: rgba(15, 23, 42, .35); backdrop-filter: blur(4px)
 .files .name.dir { cursor: pointer; color: var(--primary); }
 .files .name svg { width: 18px; height: 18px; flex: none; }
 .files .num { color: var(--muted); text-align: right; white-space: nowrap; font-size: 13px; }
+.files .num .icon-btn { margin-left: auto; }
 .muted { color: var(--muted); }
 @media (max-width: 720px) {
+  dialog { width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .dlg { height: 100vh; height: 100dvh; max-height: 100dvh; }
+  .dlg-head { padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left)); gap: 8px; }
+  .dlg-head h2 { font-size: 17px; }
+  .dlg-body { padding: 4px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+  .run { grid-template-columns: 14px 1fr; gap: 6px 12px; }
+  .run > :last-child { grid-column: 2; }
+  .run > :last-child:empty { display: none; }
+  .run .when { gap: 6px; }
+  .files .mtime { display: none; }
   .row { grid-template-columns: 20px 1fr auto; }
   .row .hide-sm { display: none; }
   .search { flex: 1; min-width: 0; }
   .summary .meta { margin-left: 0; width: 100%; }
+  .summary { gap: 8px; }
+  .summary .stat { flex: 1; padding: 8px 10px; gap: 6px; font-size: 12px; min-width: 0; }
+  .summary .stat b { font-size: 17px; }
 }
 </style>
 </head>
@@ -226,7 +242,9 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('rd.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('rd.' + k, JSON.stringify(v)); } catch {} },
 };
-const st = { config: null, repo: null, data: null, view: store.get('view', 'grid'), filter: 'all', q: '', window: null };
+const st = { config: null, repo: null, data: null, view: store.get('view', 'grid'), filter: 'all', q: '', window: null,
+  runType: ['all', 'incremental', 'complete'].includes(store.get('runType', 'all')) ? store.get('runType', 'all') : 'all',
+  runOrder: store.get('runOrder', 'newest') === 'oldest' ? 'oldest' : 'newest' };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async p => { const r = await fetch(p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j; };
@@ -347,7 +365,14 @@ async function openApp(app) {
 
 function renderRuns() {
   $('#back').hidden = true;
-  $('#dlg-body').innerHTML = `<ul class="timeline">${cur.runs.map((r, i) => {
+  let runs = cur.runs.map((r, i) => [r, i]);
+  if (st.runType !== 'all') runs = runs.filter(([r]) => r.type === st.runType);
+  if (st.runOrder === 'oldest') runs.reverse();
+  const seg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-${key}="${v}" aria-pressed="${st[key === 'type' ? 'runType' : 'runOrder'] === v}">${l}</button>`).join('')}</div>`;
+  const bar = `<div class="runbar">${seg('type', [['all', 'All'], ['incremental', 'Incremental'], ['complete', 'Complete']])}
+    ${seg('order', [['newest', 'Newest first'], ['oldest', 'Oldest first']])}
+    <span class="count">${runs.length} of ${cur.runs.length} runs</span></div>`;
+  $('#dlg-body').innerHTML = bar + (runs.length ? '' : '<p class="muted">No runs of this type.</p>') + `<ul class="timeline">${runs.map(([r, i]) => {
     const det = [];
     if (r.dataAdded != null) det.push(`+${fmtBytes(r.dataAdded)} added`);
     if (r.filesTotal != null) det.push(`${r.filesTotal.toLocaleString()} files (${r.filesNew ?? 0} new, ${r.filesChanged ?? 0} changed)`);
@@ -366,6 +391,10 @@ function renderRuns() {
 }
 
 $('#dlg-body').onclick = e => {
+  const ft = e.target.closest('[data-type]');
+  if (ft) { st.runType = ft.dataset.type; store.set('runType', st.runType); renderRuns(); return; }
+  const fo = e.target.closest('[data-order]');
+  if (fo) { st.runOrder = fo.dataset.order; store.set('runOrder', st.runOrder); renderRuns(); return; }
   const b = e.target.closest('[data-i]');
   if (b) { const r = cur.runs[+b.dataset.i]; cur.snap = r; browse(r.paths?.length === 1 ? r.paths[0] : '/'); return; }
   const d = e.target.closest('[data-dir]');
@@ -383,12 +412,12 @@ async function browse(path) {
   try {
     const d = await api(`api/repos/${encodeURIComponent(st.repo)}/snapshots/${cur.snap.snapshot}/ls?path=${encodeURIComponent(path)}`);
     const segs = d.path.split('/').filter(Boolean);
-    const crumbs = [`<button data-dir="/">/</button>`].concat(segs.map((s, i) => `<button data-dir="${esc('/' + segs.slice(0, i + 1).join('/'))}">${esc(s)}</button>`)).join('<span>/</span>');
+    const crumbs = `<button data-dir="/">/</button>` + segs.map((s, i) => `<button data-dir="${esc('/' + segs.slice(0, i + 1).join('/'))}">${esc(s)}</button>`).join('<span>/</span>');
     body.innerHTML = `<div class="crumbs">${crumbs}<span style="flex:1"></span><a class="btn" href="${dlUrl(d.path, true)}">${ICON.dl}Download folder (.zip)</a></div>
       ${d.entries.length ? `<table class="files">${d.entries.map(e => `<tr>
         <td>${e.type === 'dir' ? `<span class="name dir" data-dir="${esc(e.path)}">${ICON.folder}${esc(e.name)}</span>` : `<span class="name">${ICON.file}${esc(e.name)}</span>`}</td>
         <td class="num">${e.type === 'dir' ? '' : fmtBytes(e.size)}</td>
-        <td class="num">${e.mtime ? fmtDate(e.mtime) : ''}</td>
+        <td class="num mtime">${e.mtime ? fmtDate(e.mtime) : ''}</td>
         <td class="num"><a class="icon-btn" title="Download${e.type === 'dir' ? ' (.zip)' : ''}" href="${dlUrl(e.path, e.type === 'dir')}">${ICON.dl}</a></td></tr>`).join('')}</table>` : '<p class="muted">Empty folder.</p>'}`;
   } catch (e) { body.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
 }

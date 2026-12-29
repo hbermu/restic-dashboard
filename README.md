@@ -5,7 +5,7 @@ A small, read-only web dashboard for [restic](https://restic.net) repositories. 
 - **Several repositories** — local paths, SFTP, S3, B2, REST server: anything restic opens.
 - **One card per app** — an "app" is a snapshot tag; snapshots without one are grouped under `(untagged)`.
 - **Health at a glance** — green, orange or red over the newest runs, with a stale-backup rule.
-- **Run history** — every run newest first: complete or incremental, OK / Partial / Failed, data added, files new and changed, bytes processed, duration, forget failures, error messages.
+- **Run history** — every run, newest or oldest first and filterable by type: complete or incremental, OK / Partial / Failed, data added, files new and changed, bytes processed, duration, forget failures, error messages.
 - **Failed runs too** — restic keeps no record of a backup that failed, so the dashboard also reads optional [status lines](#status-lines) written by your backup script.
 - **Snapshot browser** — one directory at a time, download any file, or any directory as a zip, streamed straight from `restic dump`.
 - **Strictly read-only** — every restic call runs with `--no-lock`; the repository can (and should) be mounted read-only.
@@ -81,6 +81,7 @@ Environment variables:
 | `HOST` / `PORT` | `0.0.0.0` / `8080` | Listen address. |
 | `RESTIC_CACHE_DIR` | `/cache` | restic's local cache. |
 | `RESTIC_BIN` | `restic` | restic executable. |
+| `WEB_DIR` | the directory of `server.py` | Where `index.html` is served from. |
 
 ## Health colours
 
@@ -105,7 +106,7 @@ A backup that fails before writing a snapshot leaves no trace in restic. To make
 | `type` | The run's type tag, e.g. `COMPLETE` or `INCREMENTAL`. |
 | `exit` | Exit code of `restic backup`: `0` OK, `3` partial (snapshot written, some files unreadable), anything else failed. |
 | `forget_exit` | Exit code of the retention step; non-zero is shown as a forget failure. |
-| `snapshot` | Full or short id of the snapshot the run created, or `null`. |
+| `snapshot` | Full or short id of the snapshot the run created; `null` or an empty string when it created none. |
 | `started`, `finished` | UTC, `YYYY-MM-DDTHH:MM:SSZ`. |
 | `host` | Where the run ran. |
 | `message` | Error text, empty when none. |
@@ -139,8 +140,9 @@ The full contract is `.agent/features/status-lines/overview.md`.
 ## Using the page
 
 - Switch between cards and a list, search by name, filter by colour, and pick a repository when there are several. The view and window are remembered per browser.
-- Click an app for its run history; `#<repo>/<app>` links straight to it.
+- Click an app for its run history; `#<repo>/<app>` links straight to it. Above the runs, show all of them or only incremental or only complete ones, newest or oldest first; both choices are remembered per browser.
 - **Browse** on a run opens its snapshot; download a file, or any folder as `.zip`.
+- On a phone the history and the browser open full screen.
 
 ## API
 
@@ -149,7 +151,7 @@ All endpoints are `GET` and return JSON unless noted.
 | Path | Answer |
 |------|--------|
 | `/api/config` | `window`, `staleDays`, `refreshSeconds`, `repos` |
-| `/api/repos/<repo>?window=N` | every app with health, newest run and counts, plus `counts` (apps per health: `green`, `orange`, `red`, `unknown`) for status widgets |
+| `/api/repos/<repo>?window=N` | every app with its health, newest run and per-type counts, plus `counts` (how many apps are `green`, `orange`, `red`, `unknown`) for status widgets |
 | `/api/repos/<repo>/apps/<app>?window=N` | every run of one app, newest first |
 | `/api/repos/<repo>/snapshots/<id>/ls?path=/dir` | one directory level |
 | `/api/repos/<repo>/snapshots/<id>/download?path=/x` | the file, or the directory as zip (streamed) |
@@ -169,6 +171,8 @@ docker run --rm restic-dashboard python /app/selftest.py
 ```
 
 It creates a throwaway repository with several apps, complete and incremental snapshots, and status lines (a failed run without a snapshot, partial runs, a forgotten snapshot), makes it read-only, starts the server as an unprivileged user and checks health colours (including the window override and the stale rule), the merge, directory listings, file and zip downloads, the 400/404 answers, and that the repository is unchanged afterwards.
+
+The page has no automated test: run the image against a repository (Quick start) and check it in a browser at desktop and phone widths, for example with the browser's device mode.
 
 `scripts/check-anon.sh` checks that nothing identifying an operator (IP addresses, emails, tokens, and the patterns in an untracked `.anon-patterns.local`) is committed; CI runs it before building.
 

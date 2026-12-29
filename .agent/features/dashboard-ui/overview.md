@@ -35,6 +35,7 @@
 19. If an overview request fails before any overview has loaded, then the page shall show its error instead of the content; a failed run-history or listing request shows its error inside the dialog.
 20. Every `localStorage` access shall be wrapped so that a browser without storage still renders the page with defaults.
 21. The page shall escape every value that comes from a repository or a status line before inserting it into HTML.
+22. While the viewport is at most 720 px wide, the dialog shall fill the whole screen, keep its header (title, back and close buttons) clear of the device's safe-area insets, place each run's Browse button below its details instead of beside them, and hide the file browser's modification-date column.
 
 ## Tests covering this
 

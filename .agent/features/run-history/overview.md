@@ -25,8 +25,11 @@
 10. If the app has no run, then the server shall answer 404 `{"error": "unknown app"}`.
 11. The overview (`GET /api/repos/<repo>`) shall list apps sorted case-insensitively by name, each with `app`, `health`, `last` (its newest run), `lastOk` (time of its newest `ok` run or null), `recent` (statuses of its newest `window` runs), `count` (runs with a snapshot), `complete` and `incremental` (runs with a snapshot of each type) and `failures` (runs whose status is not `ok`).
 12. The overview shall also carry `id`, `name`, `window`, `refreshedAt`, `error` and `snapshots` (the number of snapshots in the repo's last list).
-13. When the viewer opens an app, the dashboard shall show its runs newest first, each with its date in the browser's locale, its relative age, a type badge when it has a type (Complete, Incremental, or the type as written), an OK, Partial or Failed badge, the short id or "no snapshot", and, when present, data added, files total/new/changed, bytes processed, duration, a forget failure, the message, and the exit code of a run that is not ok.
+13. When the viewer opens an app, the dashboard shall show its runs in the selected order (requirement 16), each with its date in the browser's locale, its relative age, a type badge when it has a type (Complete, Incremental, or the type as written), an OK, Partial or Failed badge, the short id or "no snapshot", and, when present, data added, files total/new/changed, bytes processed, duration, a forget failure, the message, and the exit code of a run that is not ok.
 14. If a run has a snapshot, then the dashboard shall show a Browse button that opens the snapshot browser on the run's only path, or on `/` when it has several.
+15. Above the runs, the dashboard shall offer a type filter (All, Incremental, Complete) that shows only the runs whose `type` is the selected one, so runs without a type appear only under All, and shall remember the choice under `rd.runType`.
+16. Above the runs, the dashboard shall offer an order control (Newest first, Oldest first) that lists the runs by `time` in that direction, and shall remember the choice under `rd.runOrder`.
+17. The dashboard shall show how many runs the filter leaves out of the app's total ("N of M runs"), and "No runs of this type." when it leaves none.
 
 ## HTTP API
 
@@ -41,6 +44,7 @@
 - `selftest.py` — "app-a counts 1 complete + 4 incremental, forgotten status line dropped", "app-a recent statuses": requirement 11
 - `selftest.py` — "app-a history has 5 runs", "runs newest first", "run types from type tags", "summary fields present": requirements 4–9
 - `selftest.py` — "unknown app -> 404": requirement 10
+- Requirements 13–17 (the dialog) are checked by hand in a browser, at desktop and phone widths (README → Development).
 
 ## Non-goals
 
