@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restic dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2334d399' d='M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3Z'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #eef1f7;
+  --bg-grad-1: #c7d2fe55;
+  --bg-grad-2: #a7f3d055;
+  --surface: rgba(255, 255, 255, .62);
+  --surface-strong: rgba(255, 255, 255, .86);
+  --border: rgba(15, 23, 42, .08);
+  --text: #0f172a;
+  --muted: #64748b;
+  --primary: #4f46e5;
+  --primary-soft: rgba(79, 70, 229, .12);
+  --green: #16a34a;
+  --orange: #ea8a0c;
+  --red: #dc2626;
+  --grey: #94a3b8;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .06);
+  --radius: 20px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1020;
+    --bg-grad-1: #4338ca33;
+    --bg-grad-2: #05966933;
+    --surface: rgba(30, 41, 59, .55);
+    --surface-strong: rgba(30, 41, 59, .9);
+    --border: rgba(255, 255, 255, .08);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --primary: #818cf8;
+    --primary-soft: rgba(129, 140, 248, .16);
+    --green: #34d399;
+    --orange: #fbbf24;
+    --red: #f87171;
+    --grey: #64748b;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 8px 24px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  font: 14px/1.45 "Roboto Flex", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(60vw 60vw at 0% 0%, var(--bg-grad-1), transparent 60%),
+    radial-gradient(60vw 60vw at 100% 100%, var(--bg-grad-2), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+button, input, select { font: inherit; color: inherit; }
+.glass {
+  background: var(--surface);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+header {
+  position: sticky; top: 0; z-index: 10;
+  margin: 12px; padding: 12px 16px;
+  border-radius: var(--radius);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; margin-right: auto; }
+.brand svg { width: 28px; height: 28px; color: var(--green); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  border: 1px solid var(--border); background: transparent; border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  transition: background .15s;
+}
+.chip:hover { background: var(--primary-soft); }
+.chip[aria-pressed="true"] { background: var(--primary-soft); border-color: transparent; color: var(--primary); font-weight: 600; }
+.search {
+  border: 1px solid var(--border); background: var(--surface-strong); border-radius: 999px;
+  padding: 7px 14px; min-width: 180px; outline: none;
+}
+.search:focus { border-color: var(--primary); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 10px; cursor: pointer; display: grid; place-items: center; }
+.seg button[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); }
+.seg svg { width: 18px; height: 18px; }
+.window { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.window input { width: 52px; border: 1px solid var(--border); background: var(--surface-strong); border-radius: 10px; padding: 4px 6px; text-align: center; }
+main { padding: 0 12px 24px; max-width: 1400px; margin: 0 auto; }
+.summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 16px; align-items: center; }
+.summary .stat { border-radius: 16px; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+.summary .stat b { font-size: 20px; }
+.summary .meta { color: var(--muted); margin-left: auto; font-size: 13px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--grey); }
+.dot.green { background: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 22%, transparent); }
+.dot.orange { background: var(--orange); box-shadow: 0 0 0 4px color-mix(in srgb, var(--orange) 22%, transparent); }
+.dot.red { background: var(--red); box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 22%, transparent); animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--red) 8%, transparent); } }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.card {
+  border-radius: var(--radius); padding: 16px; cursor: pointer; text-align: left;
+  display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden;
+  transition: transform .15s, box-shadow .15s;
+}
+.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--grey); }
+.card.green::before { background: var(--green); }
+.card.orange::before { background: var(--orange); }
+.card.red::before { background: var(--red); }
+.card:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(15, 23, 42, .12); }
+.card h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+.card .sub { color: var(--muted); font-size: 13px; }
+.bars { display: flex; gap: 4px; }
+.bars span { flex: 1; height: 8px; border-radius: 4px; background: var(--green); opacity: .85; }
+.bars span.partial, .bars span.failed { background: var(--red); }
+.bars span.empty { background: var(--border); }
+.card .foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.list { border-radius: var(--radius); overflow: hidden; }
+.row {
+  display: grid; grid-template-columns: 20px minmax(120px, 1.4fr) 1fr 1fr 120px 90px; gap: 12px;
+  align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer;
+}
+.row:last-child { border-bottom: 0; }
+.row:hover { background: var(--primary-soft); }
+.row.head { cursor: default; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.row.head:hover { background: transparent; }
+.badge { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge.complete { background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); }
+.badge.incremental { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
+.badge.ok { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+.badge.failed, .badge.partial { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
+.empty-state, .error { text-align: center; padding: 48px 16px; color: var(--muted); border-radius: var(--radius); }
+.error { color: var(--red); }
+/* dialog */
+dialog {
+  border: 0; padding: 0; border-radius: 28px; width: min(960px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px); color: var(--text); background: var(--surface-strong);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 24px 64px rgba(0, 0, 0, .3);
+}
+dialog::backdrop { background: rgba(15, 23, 42, .35); backdrop-filter: blur(4px); }
+.dlg { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.dlg-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--border); }
+.dlg-head h2 { margin: 0; font-size: 18px; flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dlg-head h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlg-body { overflow: auto; padding: 8px 20px 20px; }
+.icon-btn { border: 0; background: transparent; border-radius: 50%; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; flex: none; }
+.icon-btn:hover { background: var(--primary-soft); }
+.icon-btn svg { width: 20px; height: 20px; }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.run { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: start; }
+.run:last-child { border-bottom: 0; }
+.run .dot { margin-top: 4px; }
+.run .when { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.run .det { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.run .det code { font-size: 12px; }
+.btn { border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; background: var(--primary-soft); color: var(--primary); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; }
+.btn:hover { filter: brightness(1.08); }
+.btn svg { width: 16px; height: 16px; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 10px 0; color: var(--muted); }
+.crumbs button { border: 0; background: transparent; cursor: pointer; padding: 2px 6px; border-radius: 8px; color: var(--primary); }
+.crumbs button:hover { background: var(--primary-soft); }
+.files { width: 100%; border-collapse: collapse; }
+.files td { padding: 8px 6px; border-bottom: 1px solid var(--border); }
+.files tr:last-child td { border-bottom: 0; }
+.files .name { display: flex; align-items: center; gap: 8px; cursor: default; word-break: break-all; }
+.files .name.dir { cursor: pointer; color: var(--primary); }
+.files .name svg { width: 18px; height: 18px; flex: none; }
+.files .num { color: var(--muted); text-align: right; white-space: nowrap; font-size: 13px; }
+.muted { color: var(--muted); }
+@media (max-width: 720px) {
+  .row { grid-template-columns: 20px 1fr auto; }
+  .row .hide-sm { display: none; }
+  .search { flex: 1; min-width: 0; }
+  .summary .meta { margin-left: 0; width: 100%; }
+}
+</style>
+</head>
+<body>
+<header class="glass">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3Z"/></svg>
+    Backups
+  </div>
+  <div class="chips" id="repos"></div>
+  <input class="search" id="q" type="search" placeholder="Search apps…" aria-label="Search apps" autocomplete="off">
+  <div class="chips" id="filters"></div>
+  <label class="window" title="How many recent runs count towards the health colour">Last <input id="win" type="number" min="1" max="100"></label>
+  <div class="seg" role="group" aria-label="View">
+    <button id="v-grid" title="Grid" aria-pressed="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3V3Zm10 0h8v8h-8V3ZM3 13h8v8H3v-8Zm10 0h8v8h-8v-8Z"/></svg></button>
+    <button id="v-list" title="List" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h18v2H3V5Zm0 6h18v2H3v-2Zm0 6h18v2H3v-2Z"/></svg></button>
+  </div>
+</header>
+<main>
+  <div class="summary" id="summary"></div>
+  <div id="content"></div>
+</main>
+
+<dialog id="dlg"><div class="dlg">
+  <div class="dlg-head">
+    <button class="icon-btn" id="back" title="Back" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
+    <h2 id="dlg-title"></h2>
+    <button class="icon-btn" id="close" title="Close"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4Z"/></svg></button>
+  </div>
+  <div class="dlg-body" id="dlg-body"></div>
+</div></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const ICON = {
+  folder: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2Z"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm-1 7V3.5L18.5 9H13Z"/></svg>',
+  dl: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 20h14v-2H5v2Zm14-9h-4V3H9v8H5l7 7 7-7Z"/></svg>',
+  browse: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2Zm-5 9.5-1.4 1.4-2.1-2.1a4 4 0 1 1 1.4-1.4l2.1 2.1ZM10 13.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>',
+};
+const LABEL = { green: 'Healthy', orange: 'Recent failure', red: 'Failing or stale', unknown: 'No runs' };
+const TYPE = { complete: 'Complete', incremental: 'Incremental' };
+const STATUS = { ok: 'OK', partial: 'Partial', failed: 'Failed' };
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('rd.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('rd.' + k, JSON.stringify(v)); } catch {} },
+};
+const st = { config: null, repo: null, data: null, view: store.get('view', 'grid'), filter: 'all', q: '', window: null };
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const api = async p => { const r = await fetch(p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j; };
+const fmtBytes = n => { if (n == null) return '—'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + ' ' + u[i]; };
+const fmtDate = s => s ? new Date(s).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const fmtDur = s => s == null ? null : s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
+function ago(s) {
+  if (!s) return 'never';
+  const d = Math.max(0, (Date.now() - new Date(s)) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  if (d < 3600) return rtf.format(-Math.round(d / 60), 'minute');
+  if (d < 86400) return rtf.format(-Math.round(d / 3600), 'hour');
+  return rtf.format(-Math.round(d / 86400), 'day');
+}
+const qs = () => `?window=${st.window}`;
+const typeBadge = t => t ? `<span class="badge ${esc(t)}">${esc(TYPE[t] || t)}</span>` : '';
+function parseHash() {
+  const h = location.hash.slice(1);
+  const i = h.indexOf('/');
+  const dec = x => { try { return decodeURIComponent(x); } catch { return ''; } };
+  return i < 0 ? [dec(h), ''] : [dec(h.slice(0, i)), dec(h.slice(i + 1))];
+}
+
+async function init() {
+  st.config = await api('api/config');
+  st.window = Math.max(1, Math.min(100, Math.round(+store.get('window', st.config.window)) || st.config.window));
+  $('#win').value = st.window;
+  const [hRepo, hApp] = parseHash();
+  const saved = hRepo || store.get('repo', null);
+  st.repo = st.config.repos.some(r => r.id === saved) ? saved : st.config.repos[0]?.id;
+  renderRepos(); renderFilters(); setView(st.view);
+  await load();
+  if (hApp) openApp(hApp);
+  window.addEventListener('hashchange', () => {
+    const [r, a] = parseHash();
+    if (r && r !== st.repo && st.config.repos.some(x => x.id === r)) { st.repo = r; renderRepos(); load(); }
+    if (a && (!dlg.open || !cur || cur.app !== a)) openApp(a);
+  });
+  setInterval(load, 60000);
+}
+
+function renderRepos() {
+  const el = $('#repos');
+  el.hidden = st.config.repos.length < 2;
+  el.innerHTML = st.config.repos.map(r => `<button class="chip" data-repo="${esc(r.id)}" aria-pressed="${r.id === st.repo}">${esc(r.name)}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('[data-repo]'); if (!b) return; st.repo = b.dataset.repo; store.set('repo', st.repo); renderRepos(); load(); };
+}
+
+function renderFilters() {
+  const f = [['all', 'All'], ['green', ''], ['orange', ''], ['red', '']];
+  $('#filters').innerHTML = f.map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${st.filter === k}" title="${LABEL[k] || 'All'}">${k === 'all' ? l : `<span class="dot ${k}"></span>`}</button>`).join('');
+}
+$('#filters').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; st.filter = b.dataset.f; renderFilters(); render(); };
+$('#q').oninput = e => { st.q = e.target.value.toLowerCase(); render(); };
+$('#win').onchange = e => { const v = Math.max(1, Math.min(100, +e.target.value || st.config.window)); e.target.value = v; st.window = v; store.set('window', v); load(); };
+function setView(v) { st.view = v; store.set('view', v); $('#v-grid').ariaPressed = v === 'grid'; $('#v-list').ariaPressed = v === 'list'; render(); }
+$('#v-grid').onclick = () => setView('grid');
+$('#v-list').onclick = () => setView('list');
+
+async function load() {
+  try { st.data = await api(`api/repos/${encodeURIComponent(st.repo)}${qs()}`); st.err = null; }
+  catch (e) { st.err = e.message; }
+  render();
+}
+
+function render() {
+  const c = $('#content');
+  if (st.err && !st.data) { c.innerHTML = `<div class="error glass">${esc(st.err)}</div>`; return; }
+  if (!st.data) { c.innerHTML = `<div class="empty-state glass">Loading…</div>`; return; }
+  const all = st.data.apps;
+  const n = k => all.filter(a => a.health === k).length;
+  $('#summary').innerHTML = ['green', 'orange', 'red'].map(k => `<div class="stat glass"><span class="dot ${k}"></span><b>${n(k)}</b><span class="muted">${LABEL[k]}</span></div>`).join('')
+    + `<div class="meta">${all.length} apps · ${st.data.snapshots} snapshots · read ${ago(st.data.refreshedAt)}${st.data.error ? ` · <span style="color:var(--red)">${esc(st.data.error)}</span>` : ''}</div>`;
+  const apps = all.filter(a => (st.filter === 'all' || a.health === st.filter) && a.app.toLowerCase().includes(st.q));
+  if (!apps.length) { c.innerHTML = `<div class="empty-state glass">No app matches.</div>`; return; }
+  const bars = a => { const r = [...a.recent].reverse(); while (r.length < st.window) r.unshift('empty'); return `<div class="bars" title="Last ${st.window} runs, newest on the right">${r.map(s => `<span class="${s}"></span>`).join('')}</div>`; };
+  if (st.view === 'grid') {
+    c.innerHTML = `<div class="grid">${apps.map(a => `
+      <button class="card glass ${a.health}" data-app="${esc(a.app)}">
+        <h3><span class="dot ${a.health}"></span>${esc(a.app)}</h3>
+        <div class="sub">${ago(a.last.time)} · ${typeBadge(a.last.type)} ${a.last.status !== 'ok' ? `<span class="badge ${a.last.status}">${STATUS[a.last.status]}</span>` : ''}</div>
+        ${bars(a)}
+        <div class="foot"><span>${a.count} snapshots</span><span>${a.complete} C · ${a.incremental} I</span></div>
+      </button>`).join('')}</div>`;
+  } else {
+    c.innerHTML = `<div class="list glass"><div class="row head"><span></span><span>App</span><span class="hide-sm">Last run</span><span class="hide-sm">Last OK</span><span>Recent</span><span class="hide-sm">Snapshots</span></div>${apps.map(a => `
+      <div class="row" data-app="${esc(a.app)}"><span class="dot ${a.health}" title="${LABEL[a.health]}"></span>
+        <b>${esc(a.app)}</b>
+        <span class="hide-sm">${fmtDate(a.last.time)} ${typeBadge(a.last.type)}</span>
+        <span class="hide-sm muted">${ago(a.lastOk)}</span>
+        ${bars(a)}
+        <span class="hide-sm muted">${a.count}</span></div>`).join('')}</div>`;
+  }
+}
+$('#content').onclick = e => { const el = e.target.closest('[data-app]'); if (el) openApp(el.dataset.app); };
+
+/* ---- dialog: runs of one app, then the file browser of one snapshot ---- */
+const dlg = $('#dlg');
+$('#close').onclick = () => dlg.close();
+dlg.addEventListener('close', () => history.replaceState(null, '', location.pathname));
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+let cur = null;
+
+async function openApp(app) {
+  cur = { app };
+  history.replaceState(null, '', `#${encodeURIComponent(st.repo)}/${encodeURIComponent(app)}`);
+  $('#back').hidden = true;
+  $('#dlg-title').innerHTML = `<span>${esc(app)}</span>`;
+  $('#dlg-body').innerHTML = '<p class="muted">Loading…</p>';
+  if (!dlg.open) dlg.showModal();
+  try {
+    const d = await api(`api/repos/${encodeURIComponent(st.repo)}/apps/${encodeURIComponent(app)}${qs()}`);
+    cur.runs = d.runs;
+    $('#dlg-title').innerHTML = `<span class="dot ${d.health}" title="${LABEL[d.health]}"></span><span>${esc(app)}</span>`;
+    renderRuns();
+  } catch (e) { $('#dlg-body').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+
+function renderRuns() {
+  $('#back').hidden = true;
+  $('#dlg-body').innerHTML = `<ul class="timeline">${cur.runs.map((r, i) => {
+    const det = [];
+    if (r.dataAdded != null) det.push(`+${fmtBytes(r.dataAdded)} added`);
+    if (r.filesTotal != null) det.push(`${r.filesTotal.toLocaleString()} files (${r.filesNew ?? 0} new, ${r.filesChanged ?? 0} changed)`);
+    if (r.bytesTotal != null) det.push(`${fmtBytes(r.bytesTotal)} processed`);
+    if (fmtDur(r.duration)) det.push(fmtDur(r.duration));
+    if (r.forgetExit) det.push(`<span style="color:var(--orange)">forget failed (exit ${esc(r.forgetExit)})</span>`);
+    if (r.message) det.push(esc(r.message));
+    if (r.status !== 'ok' && r.exit != null) det.push(`exit ${esc(r.exit)}`);
+    return `<li class="run"><span class="dot ${r.status === 'ok' ? 'green' : 'red'}"></span>
+      <div><div class="when">${fmtDate(r.time)} <span class="muted" style="font-weight:400">${ago(r.time)}</span>
+        ${typeBadge(r.type)}
+        <span class="badge ${r.status}">${STATUS[r.status]}</span></div>
+        <div class="det">${r.short ? `<code>${r.short}</code> · ` : 'no snapshot · '}${det.join(' · ')}</div></div>
+      <div>${r.snapshot ? `<button class="btn" data-i="${i}">${ICON.browse}Browse</button>` : ''}</div></li>`;
+  }).join('')}</ul>`;
+}
+
+$('#dlg-body').onclick = e => {
+  const b = e.target.closest('[data-i]');
+  if (b) { const r = cur.runs[+b.dataset.i]; cur.snap = r; browse(r.paths?.length === 1 ? r.paths[0] : '/'); return; }
+  const d = e.target.closest('[data-dir]');
+  if (d) browse(d.dataset.dir);
+};
+$('#back').onclick = () => { $('#dlg-title').innerHTML = `<span>${esc(cur.app)}</span>`; renderRuns(); };
+
+const dlUrl = (path, dir) => `api/repos/${encodeURIComponent(st.repo)}/snapshots/${cur.snap.snapshot}/download?path=${encodeURIComponent(path)}${dir ? '&dir=1' : ''}`;
+
+async function browse(path) {
+  $('#back').hidden = false;
+  $('#dlg-title').innerHTML = `<span>${esc(cur.app)} · <code>${cur.snap.short}</code> <span class="muted" style="font-weight:400;font-size:14px">${fmtDate(cur.snap.time)}</span></span>`;
+  const body = $('#dlg-body');
+  body.innerHTML = '<p class="muted">Reading snapshot…</p>';
+  try {
+    const d = await api(`api/repos/${encodeURIComponent(st.repo)}/snapshots/${cur.snap.snapshot}/ls?path=${encodeURIComponent(path)}`);
+    const segs = d.path.split('/').filter(Boolean);
+    const crumbs = [`<button data-dir="/">/</button>`].concat(segs.map((s, i) => `<button data-dir="${esc('/' + segs.slice(0, i + 1).join('/'))}">${esc(s)}</button>`)).join('<span>/</span>');
+    body.innerHTML = `<div class="crumbs">${crumbs}<span style="flex:1"></span><a class="btn" href="${dlUrl(d.path, true)}">${ICON.dl}Download folder (.zip)</a></div>
+      ${d.entries.length ? `<table class="files">${d.entries.map(e => `<tr>
+        <td>${e.type === 'dir' ? `<span class="name dir" data-dir="${esc(e.path)}">${ICON.folder}${esc(e.name)}</span>` : `<span class="name">${ICON.file}${esc(e.name)}</span>`}</td>
+        <td class="num">${e.type === 'dir' ? '' : fmtBytes(e.size)}</td>
+        <td class="num">${e.mtime ? fmtDate(e.mtime) : ''}</td>
+        <td class="num"><a class="icon-btn" title="Download${e.type === 'dir' ? ' (.zip)' : ''}" href="${dlUrl(e.path, e.type === 'dir')}">${ICON.dl}</a></td></tr>`).join('')}</table>` : '<p class="muted">Empty folder.</p>'}`;
+  } catch (e) { body.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+
+init().catch(e => { $('#content').innerHTML = `<div class="error glass">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

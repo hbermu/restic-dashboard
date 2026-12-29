@@ -1,0 +1,8 @@
+.git
+.github
+.agent
+.claude
+scripts
+*.md
+.anon-patterns.local
+__pycache__

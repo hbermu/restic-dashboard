@@ -1,0 +1,25 @@
+{
+  "window": 5,
+  "staleDays": 8,
+  "refreshSeconds": 300,
+  "repos": [
+    {
+      "id": "main",
+      "name": "Local backups",
+      "repository": "/repos/main",
+      "passwordEnv": "RESTIC_PASSWORD_MAIN",
+      "statusDir": "/status/main"
+    },
+    {
+      "id": "offsite",
+      "name": "Offsite (S3)",
+      "repository": "s3:https://s3.example.com/backups",
+      "passwordEnv": "RESTIC_PASSWORD_OFFSITE",
+      "env": {
+        "AWS_ACCESS_KEY_ID": "OFFSITE_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY": "OFFSITE_SECRET"
+      },
+      "typeTags": { "full": "complete", "incr": "incremental" }
+    }
+  ]
+}
