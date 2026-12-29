@@ -149,7 +149,7 @@ All endpoints are `GET` and return JSON unless noted.
 | Path | Answer |
 |------|--------|
 | `/api/config` | `window`, `staleDays`, `refreshSeconds`, `repos` |
-| `/api/repos/<repo>?window=N` | every app with health, newest run and counts |
+| `/api/repos/<repo>?window=N` | every app with health, newest run and counts, plus `counts` (apps per health: `green`, `orange`, `red`, `unknown`) for status widgets |
 | `/api/repos/<repo>/apps/<app>?window=N` | every run of one app, newest first |
 | `/api/repos/<repo>/snapshots/<id>/ls?path=/dir` | one directory level |
 | `/api/repos/<repo>/snapshots/<id>/download?path=/x` | the file, or the directory as zip (streamed) |

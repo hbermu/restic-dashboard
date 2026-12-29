@@ -231,6 +231,9 @@ def run_checks(port, snaps):
     code, ov2 = get_json(port, "/api/repos/main?window=2")
     check(code == 200 and {a["app"]: a["health"] for a in ov2["apps"]}["app-c"] == "green",
           "window=2 turns app-c green")
+    hs = [a["health"] for a in ov2["apps"]]
+    check(ov2.get("counts") == {h: hs.count(h) for h in ("green", "orange", "red", "unknown")},
+          "counts match the apps' health")
     check(get(port, "/api/repos/main?window=abc")[0] == 400, "non-integer window -> 400")
     check(get_json(port, "/api/repos/main?window=1000")[1]["window"] == 100, "window clamped to 100")
 

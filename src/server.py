@@ -404,9 +404,10 @@ class Handler(BaseHTTPRequestHandler):
                 "incremental": sum(1 for r in with_snap if r["type"] == "incremental"),
                 "failures": sum(1 for r in runs if r["status"] != "ok"),
             })
+        counts = {h: sum(1 for i in items if i["health"] == h) for h in ("green", "orange", "red", "unknown")}
         return self.json(200, {"id": rid, "name": REPOS[rid].get("name") or rid, "window": window,
                                "refreshedAt": st["at"], "error": st["error"],
-                               "snapshots": st["count"], "apps": items})
+                               "snapshots": st["count"], "counts": counts, "apps": items})
 
     def ls(self, rid, sid, path):
         nodes = list_dir(rid, sid, path)
